@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 纯 Xposed 模块：没有 Activity、没有 Service、不联网 -->
+    <application
+        android:allowBackup="false"
+        android:hasCode="true"
+        android:label="AdSkipRef">
+
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="小游戏/小程序广告跳过 参考实现（仅供学习）" />
+        <meta-data android:name="xposedminversion" android:value="82" />
+        <meta-data android:name="xposedscope" android:resource="@array/xposed_scope" />
+    </application>
+</manifest>

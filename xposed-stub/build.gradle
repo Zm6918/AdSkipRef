@@ -1,0 +1,10 @@
+// 本地 Xposed API 桩：只为编译期提供签名，绝不会打进 apk（app 里用 compileOnly 引用）。
+// 有了它，任何机器/云编译都不需要再去下 api-82.jar。
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}

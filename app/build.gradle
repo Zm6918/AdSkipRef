@@ -1,0 +1,82 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 在顶层求值：相对 app/ 目录，闭包里直接引用这个 File 对象，不依赖 DSL 解析
+def debugKs = file('debug.keystore')
+
+// 版本号：直接用构建时刻派生，不依赖 -Pvc、不依赖 GITHUB_RUN_NUMBER。
+// 之前那套变量取不到就会回落成 1，装上去显示 1.0.1，系统判定为降级。
+//   versionCode = yyMMdd * 100 + 分钟   → 26121940（当天每分钟唯一，跨天递增）
+//   versionName = 年月日时分             → 2026.12.19.0640
+// 数值上限 99123199，离 2^31 还有距离，不会溢出。
+// 固定按东八区算，避免 CI 用 UTC 导致显示的日期差一天
+def tz = TimeZone.getTimeZone('Asia/Shanghai')
+def buildNow = new Date()
+def fDay  = new java.text.SimpleDateFormat('yyMMdd', Locale.US)
+def fMin  = new java.text.SimpleDateFormat('mm', Locale.US)
+def fName = new java.text.SimpleDateFormat('yyyy.MM.dd.HHmm', Locale.US)
+[fDay, fMin, fName].each { it.timeZone = tz }
+def vcode = fDay.format(buildNow).toInteger() * 100 + fMin.format(buildNow).toInteger()
+def vname = fName.format(buildNow)
+
+android {
+    namespace 'com.example.adskip'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.example.adskip'
+        minSdk 29
+        targetSdk 34
+        versionCode vcode
+        versionName vname
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    // 显式声明签名，并把 keystore 直接放在 app/ 目录里。
+    // AGP 8 里 signingConfigs.debug 在配置阶段不存在，直接引用会报
+    // "Could not get unknown property 'debug'"；而引用 ~/.android 又要看 CI 环境。
+    // 放工程里最省事：仓库有它，任何机器上 assembleRelease 都能签出来。
+    signingConfigs {
+        rel {
+            storeFile debugKs   // 随工程一起走，不依赖 CI 环境
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        // 测试包：一装就跳（v5 式 0 延迟），日志全开，包名带 .debug 可与正式包共存
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+            signingConfig signingConfigs.rel     // 与 release 同一证书，升级可覆盖、不用卸载
+        }
+        // 正式包：同样 v5 式立即跳过，只是日志收敛、探针关闭
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.rel     // 用 CI 里生成的 debug 证书，装得上
+        }
+    }
+
+    // xposed_init 必须原样打进 apk 的 assets 根目录
+    sourceSets {
+        main {
+            assets.srcDirs = ['src/main/assets']
+        }
+    }
+}
+
+dependencies {
+    // Xposed API：用工程内自带的桩（xposed-stub 模块），不需要 api-82.jar，也不需要联网
+    // compileOnly = 只参与编译，不会被打进 apk；运行时由 LSPosed 提供真实现
+    compileOnly project(':xposed-stub')
+
+    // Gson 由宿主（抖音）自带，只编译期需要
+    compileOnly 'com.google.code.gson:gson:2.10.1'
+}
